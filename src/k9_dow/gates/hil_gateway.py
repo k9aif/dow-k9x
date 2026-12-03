@@ -346,6 +346,10 @@ def save_stage_result(config: Dict[str, Any], job_id: str, stage: str, result: D
         from k9_aif_abb.k9_factories.object_storage_factory import ObjectStorageFactory
         store = ObjectStorageFactory.create(config)
         key = _stage_key(job_id, stage)
+        if isinstance(result, dict) and "saved_at" not in result:
+            # When this stage result was stored: Jobs in Pipeline shows it (results before 2026-12-02 have none).
+            from datetime import datetime, timezone
+            result = {**result, "saved_at": datetime.now(timezone.utc).isoformat()}
         store.upload(STAGE_BUCKET, key, json.dumps(result, indent=2, default=str).encode("utf-8"))
         return store.get_uri(STAGE_BUCKET, key)
     except Exception as exc:
@@ -512,6 +516,8 @@ def job_history(config: Dict[str, Any], job_id: str, stages: Optional[List[str]]
                 step["detail"] = rec.get("detail")
             if rec and rec.get("demo_stub"):
                 step["demo"] = True
+            if rec:
+                step["at"] = rec.get("saved_at") or rec.get("failed_at") or rec.get("held_at")
             steps.append(step)
     # What happens next: an approved gate whose next run hasn't started (current process only)
     next_action = None
@@ -566,9 +572,15 @@ def job_history(config: Dict[str, Any], job_id: str, stages: Optional[List[str]]
         for s in open_steps or [next((x for x in steps if x["state"] == "not_reached"), None)]:
             if s:
                 s["state"] = "withdrawn"
+    # When the job ran: screening is the first thing every run does; the latest stored time is the last activity.
+    times = [t for rec in data.values() if isinstance(rec, dict)
+             for t in (rec.get(k) for k in ("saved_at", "decided_at", "failed_at", "held_at", "at", "screened_at"))
+             if isinstance(t, str) and t[:2] == "20"]
     return {
         "withdrawn": out_withdrawn,
         "job_id": job_id,
+        "started_at": (data.get("screening") or {}).get("screened_at"),
+        "last_activity_at": max(times) if times else None,
         "process_model": "jcids-legacy" if legacy else _PM.id,
         "document_title": first.get("document_title"),
         "filename": first.get("filename"),
