@@ -15,6 +15,26 @@ from k9_dow.utils.dodaf_views import label_view, relabel_views
 from typing import Any, Optional
 
 
+def generated_date(result: dict, job_id: str = "") -> str:
+    """The date a package was generated, for its **Date:** line: never the date someone views it
+    (the View pages compose the document again on every request).
+
+    ``generated_at`` (stored with every run from 2026-12-02), else ``saved_at``, else the date in the
+    job id (JOB-YYYYMMDD-..., the day the job started), else today."""
+    import re
+    for key in ("generated_at", "saved_at"):
+        value = result.get(key)
+        if isinstance(value, str) and value[:2] == "20":
+            try:
+                return datetime.fromisoformat(value.replace("Z", "+00:00")).strftime("%d %B %Y")
+            except ValueError:
+                pass
+    m = re.match(r"JOB-(\d{8})-", job_id or result.get("job_id") or "")
+    if m:
+        return datetime.strptime(m.group(1), "%Y%m%d").strftime("%d %B %Y")
+    return datetime.now().strftime("%d %B %Y")
+
+
 def icd_metadata(filename: str, job_id: str = "", stage: str = "") -> dict:
     """Metadata for the Word ICD: program name from the input file name; job id and stage keep each
     job's (and each stage's) Word file separate in object storage."""
@@ -212,7 +232,7 @@ def compose_icd(job_data: dict) -> str:
     job_id = result.get("job_id", "unknown")
     gate_id = result.get("gate_id", "")
     result = with_computed_score(result, gate_id or "JROC-VALIDATION", job_id)
-    date_str = datetime.now().strftime("%d %B %Y")
+    date_str = generated_date(result, job_id)
     document_title = result.get("document_title") or ""
     # Process model mca-2026-10: the Service's own requirement document under the JFRP
     # (CJCSM 5123.01A Encl. A 6.b); JCIDS-era jobs keep their ICD heading.
@@ -349,7 +369,7 @@ def compose_package(result: dict) -> str:
     job_id = result.get("job_id", "unknown")
     gate_id = result.get("gate_id", "")
     result = with_computed_score(result, gate_id, job_id)
-    date_str = datetime.now().strftime("%d %B %Y")
+    date_str = generated_date(result, job_id)
     lines = [f"# {result.get('document_title') or 'Program'}", "", f"**{title}**", "",
              "## DRAFT — FOR DEMONSTRATION PURPOSES ONLY", "",
              f"**Job ID:** {job_id}", f"**Date:** {date_str}",

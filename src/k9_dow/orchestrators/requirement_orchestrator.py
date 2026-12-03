@@ -144,6 +144,7 @@ class RequirementOrchestrator(ProcessStageOrchestrator):
 
         from k9_dow.config.process_model import load_process_model
         from k9_dow.utils.icd_composer import extract_source_title
+        from datetime import datetime, timezone
 
         result = {
             "job_id": job_id,
@@ -161,6 +162,7 @@ class RequirementOrchestrator(ProcessStageOrchestrator):
             "joint_review": joint_result,
             "screening": {k: screening.get(k) for k in
                           ("status", "warning_count", "not_screened_count", "sections_screened", "report_uri")},
+            "generated_at": datetime.now(timezone.utc).isoformat(),   # the package's Date line
         }
 
         # Real governance check (see __init__ + governance/guardian_governance.py)

@@ -1383,6 +1383,11 @@ def _compose_run_package(job_id: str, run: str) -> Optional[str]:
     from k9_dow.utils.dodaf_views import relabel_views
     from k9_dow.utils.icd_composer import compose_package
     stored = load_stage_result(_config, job_id, run)
+    if stored and not (stored.get("generated_at") or stored.get("saved_at")):
+        # Stored before runs recorded when they were generated: the run's start is the package's date.
+        started = load_stage_result(_config, job_id, f"started-{run}") or {}
+        if started.get("at"):
+            stored = {**stored, "generated_at": started["at"]}
     return relabel_views(compose_package(stored)) if stored else None
 
 

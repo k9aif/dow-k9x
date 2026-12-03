@@ -278,6 +278,7 @@ class ProcessStageOrchestrator(BaseOrchestrator):
             result_key: drafted,
             "gate_readiness": readiness,
             "review_package": package,
+            "generated_at": datetime.now(timezone.utc).isoformat(),   # the package's Date line
         }
         if override:
             result["governance_override"] = override
