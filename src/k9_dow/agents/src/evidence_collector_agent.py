@@ -5,7 +5,7 @@ from k9_aif_abb.k9_inference.models.inference_request import InferenceRequest
 from k9_aif_abb.k9_utils.llm_invoke import llm_invoke
 from k9_dow.agents.src.process_facts import PROCESS_FACTS
 from k9_dow.agents.src.squad_context import gate_criteria, step_output
-from k9_dow.agents.src.squad_context import assert_fits_window, prior_text
+from k9_dow.agents.src.squad_context import assert_fits_window, prior_text, source_line
 
 
 class EvidenceCollectorAgent(BaseAgent):
@@ -30,6 +30,7 @@ class EvidenceCollectorAgent(BaseAgent):
                 f"Instructions: {self.config.get('instructions', '')}\n\n"
                 + PROCESS_FACTS + "\n" +
                 f"Gate: {gate_id}\n"
+                + source_line(payload) +
                 f"Entry criteria: {criteria}\n\n"
                 f"Available artifacts:\n{prior_text(prior)}\n\n"
                 "For each criterion, identify the evidence artifact(s) that satisfy it. "

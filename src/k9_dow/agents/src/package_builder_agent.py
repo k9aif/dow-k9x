@@ -6,7 +6,7 @@ from k9_aif_abb.k9_utils.llm_invoke import llm_invoke
 from k9_dow.agents.src.process_facts import PROCESS_FACTS
 from k9_dow.agents.src.squad_context import gate_criteria, step_output
 from k9_dow.gates.readiness import align_score, computed_score
-from k9_dow.agents.src.squad_context import assert_fits_window, prior_text
+from k9_dow.agents.src.squad_context import assert_fits_window, prior_text, source_line
 
 
 class PackageBuilderAgent(BaseAgent):
@@ -30,6 +30,7 @@ class PackageBuilderAgent(BaseAgent):
                 f"Instructions: {self.config.get('instructions', '')}\n\n"
                 + PROCESS_FACTS + "\n" +
                 f"Gate: {gate_id}\n"
+                + source_line(payload) +
                 f"Artifacts and assessments:\n{prior_text(prior)}\n\n"
                 f"Completeness check (from the Completeness Checker):\n{step_output(payload, 'completeness_check')}\n\n"
                 "Assemble the final package:\n"

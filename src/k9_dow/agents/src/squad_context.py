@@ -45,12 +45,30 @@ def prior_text(prior: Any) -> str:
     for key, value in prior.items():
         if key in ("status", "squad_id"):
             continue
-        if isinstance(value, dict) and "output" in value:
+        # A loop agent's result nests its record: {"output": {"agent", "view_type", "output": <text>,
+        # "retrieval": {"sources": [...]}}}. Unwrap to the text. Before 2026-12-02 the inner record went
+        # into the prompt whole, and later agents cited a reference-corpus file named in "retrieval" as
+        # the program's source document, and an internal agent name as provenance.
+        while isinstance(value, dict) and "output" in value:
             value = value["output"]
-        elif not isinstance(value, str):
+        if isinstance(value, dict):
+            value = {k: v for k, v in value.items() if k not in _BOOKKEEPING}
+        if not isinstance(value, str):
             value = json.dumps(value, default=str, indent=1)
         parts.append(f"### {key}\n{value}")
     return "\n\n".join(parts)
+
+
+# Fields of an agent's record that are run bookkeeping, not content: never shown to a model.
+_BOOKKEEPING = {"agent", "retrieval", "steps", "evidence", "iterations", "final_confidence", "disposition"}
+
+
+def source_line(payload: Any) -> str:
+    """Names the submitted document for an agent that records provenance (2026-12-02): it is the only
+    source of this program's facts. Reference material consulted while generating views is not."""
+    name = (payload or {}).get("filename") or (payload or {}).get("document_title") or "the submitted document"
+    return (f"Source document: {name}. It is the only source of this program's facts; cite it by this name "
+            "for provenance. Reference material (DoDAF guidance, precedent programs) is never a source.\n")
 
 
 # A first filter only: these documents measure about 4 characters per qwen3.8 token, 3 errs high.
