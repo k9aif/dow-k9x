@@ -35,7 +35,7 @@ class _NoCacheStaticFiles(StaticFiles):
         return response
 
 from k9_aif_abb.k9_utils.config_loader import load_yaml
-from k9_dow.config.settings import settings
+from k9_dow.config.settings import maintenance, settings
 from k9_dow.utils.ids import generate_job_id
 from k9_dow.api.auth import require_admin, require_user
 from k9_dow.utils.health_check import check_dependencies, check_ollama_reachable
@@ -202,6 +202,9 @@ async def _dispatch_queue():
             if _t.time() - _dispatch_state["since"] > SLOT_TIMEOUT_MIN * 60:
                 _free_slot(_dispatch_state["running_job_id"], f"reported nothing in {SLOT_TIMEOUT_MIN} min")
             await asyncio.sleep(1)
+            continue
+        if maintenance()["on"]:      # maintenance: nothing starts; queued jobs and approved stages wait
+            await asyncio.sleep(5)
             continue
         order = _queue_order(_dispatch_state["last_kind"])
         picked = None
@@ -563,8 +566,13 @@ _llm_cache: Dict[str, Any] = {"at": 0.0, "value": None}
 
 
 def _llm_check(max_age: float = 10.0) -> Dict[str, Any]:
-    """Configured, reachable, model available? Cached briefly (the UI polls)."""
+    """Configured, reachable, model available? Cached briefly (the UI polls).
+    DAS_MAINTENANCE_MODE=on: state "maintenance", so every gate on this check refuses model work."""
     import time as _t
+    m = maintenance()
+    if m["on"]:
+        return {"state": "maintenance", "host": "", "model": settings.OLLAMA_MODEL, "error": None,
+                "message": m["message"]}
     from k9_dow.utils.health_check import check_llm
     if _llm_cache["value"] is None or _t.time() - _llm_cache["at"] > max_age:
         configured = bool(os.getenv("OLLAMA_HOST", "").strip() and os.getenv("OLLAMA_MODEL", "").strip())
@@ -639,6 +647,8 @@ async def llm_status():
 async def llm_warm():
     """Called when a job is submitted: if the model is not on the GPU, start
     loading it now so the load overlaps the queue wait, and tell the UI."""
+    if maintenance()["on"]:      # nothing loads a model during maintenance
+        return {"model": settings.OLLAMA_MODEL, "loaded": None, "maintenance": True}
     loop = asyncio.get_event_loop()
     loaded = await loop.run_in_executor(None, _generator_loaded)
     if loaded is False:
@@ -782,6 +792,7 @@ async def upload_document(
     document_type: str = Form(default="capability_gap"),
     session_id: str = Form(default=""),
 ):
+    _require_llm()   # before Docling: no conversion for a job that cannot run (no model, or maintenance)
     if not file.filename:
         raise HTTPException(status_code=400, detail="No filename provided")
     content = await file.read()
@@ -1198,6 +1209,8 @@ async def start_grade(job_id: str, user: dict = Depends(require_user)):
     """Any signed-in user starts grading once per job; only the DAS admin can
     grade a job again (grading loads a second large model on the GPU)."""
     from k9_dow.gates.hil_gateway import load_stage_result
+    if maintenance()["on"]:      # grading loads the grader model
+        raise HTTPException(status_code=503, detail=maintenance()["message"])
     if _grading.get(job_id, {}).get("status") == "running":
         return _grading[job_id]
     if not _get_job(job_id):

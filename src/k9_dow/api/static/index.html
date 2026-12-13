@@ -499,10 +499,13 @@ async function checkLlmHealth() {
     const data = await resp.json();
     const llm = data.llm || {state: (data.ollama || {}).reachable === false ? 'unreachable' : 'ok'};
     state.llmOk = llm.state === 'ok';
+    state.llmWhy = llm.state === 'maintenance' ? (llm.message || 'DAS is under maintenance.') : 'Configure an LLM in .env first';
     if (banner) {
       if (!state.llmOk) {
         banner.style.display = 'block';
-        banner.textContent = '⚠ ' + (llm.message || 'Configure an LLM in .env first.') + ' Jobs cannot run until this is fixed.';
+        banner.textContent = llm.state === 'maintenance'
+          ? '🛠 ' + (llm.message || 'DAS is under maintenance.')
+          : '⚠ ' + (llm.message || 'Configure an LLM in .env first.') + ' Jobs cannot run until this is fixed.';
       } else {
         banner.style.display = 'none';
       }
@@ -2122,8 +2125,9 @@ function clearDemo() {
 function paintLlm(chk) {
   const el = document.getElementById('llmInfo');
   if (!el || !chk) return;
-  const color = chk.state === 'ok' ? 'var(--green)' : chk.state === 'model_missing' ? 'var(--amber, #f59e0b)' : 'var(--red)';
-  const label = chk.state === 'not_configured' ? 'No LLM configured'
+  const color = chk.state === 'ok' ? 'var(--green)' : (chk.state === 'model_missing' || chk.state === 'maintenance') ? 'var(--amber, #f59e0b)' : 'var(--red)';
+  const label = chk.state === 'maintenance' ? 'Under maintenance'
+              : chk.state === 'not_configured' ? 'No LLM configured'
               : chk.state === 'unreachable' ? 'LLM unreachable'
               : (chk.model || '?') + ' <span style="color:var(--text2)">@</span> ' + (state.llmHostLabel || chk.host || '?');
   el.innerHTML = '<span style="color:' + color + '">&#9679;</span> ' + label;
@@ -2134,15 +2138,19 @@ function applyLlmGate() {
   if (!btn || state.jobInProgress || state.llmOk === undefined) return;
   if (!state.llmOk) {
     btn.disabled = true; btn.style.opacity = '0.4'; btn.style.cursor = 'not-allowed';
-    btn.title = 'Configure an LLM in .env first';
-  } else if (btn.title === 'Configure an LLM in .env first') {
-    btn.title = ''; btn.disabled = state.demoModeLocked === true;
+    btn.title = state.llmWhy || 'Configure an LLM in .env first'; btn.dataset.llmGated = '1';
+  } else if (btn.dataset.llmGated === '1') {
+    btn.dataset.llmGated = ''; btn.title = ''; btn.disabled = state.demoModeLocked === true;
     btn.style.opacity = btn.disabled ? '0.4' : '1'; btn.style.cursor = btn.disabled ? 'not-allowed' : 'pointer';
   }
 }
 fetch('/llm').then(r=>r.json()).then(d=>{
   state.llmHostLabel = d.ollama_display_name || (d.ollama_host||'?').replace('http://','');
-  if (d.check) { state.llmOk = d.check.state === 'ok'; paintLlm(d.check); applyLlmGate(); }
+  if (d.check) {
+    state.llmOk = d.check.state === 'ok';
+    state.llmWhy = d.check.state === 'maintenance' ? d.check.message : 'Configure an LLM in .env first';
+    paintLlm(d.check); applyLlmGate();
+  }
 }).catch(()=>{});
 </script>
 </body>

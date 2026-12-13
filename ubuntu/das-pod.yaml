@@ -95,6 +95,9 @@ spec:
       value: "<GRADER_MODEL>"
     - name: DAS_RESUME_MODE
       value: "<DAS_RESUME_MODE>"
+    # DAS_MAINTENANCE_MODE=on: no model work (config/settings.py maintenance())
+    - name: DAS_MAINTENANCE_MODE
+      value: "<DAS_MAINTENANCE_MODE>"
     - name: DAS_ADMIN_USER
       value: "<DAS_ADMIN_USER>"
     - name: DAS_ADMIN_PASSWORD

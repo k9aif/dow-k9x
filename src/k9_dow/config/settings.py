@@ -115,3 +115,16 @@ class Settings:
 
 
 settings = Settings()
+
+
+MAINTENANCE_MESSAGE = ("DAS is under maintenance. Published results and job records remain available; "
+                       "new runs resume when maintenance ends.")
+
+
+def maintenance() -> dict:
+    """DAS_MAINTENANCE_MODE=on (.env, applied by `build-run.sh up`): nothing that calls a model runs. The model
+    check reports state "maintenance", so every gate that already refuses work without a usable model refuses it
+    (submit, demo, upload before Docling, Advance, grading, model warm-up), the dispatcher takes nothing from the
+    queues (queued jobs and HIL-approved stages wait there), and the UI greys out Start Demo and Upload."""
+    on = os.environ.get("DAS_MAINTENANCE_MODE", "").strip().lower() in ("1", "on", "true", "yes")
+    return {"on": on, "message": MAINTENANCE_MESSAGE}

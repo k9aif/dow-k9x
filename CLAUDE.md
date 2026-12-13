@@ -80,6 +80,11 @@ approval → das.tmrr → TmrrOrchestrator: SrrPackage squad → SE-REVIEW-SRR t
 - `gates/hil_gateway.py`: gate topics, run chain, stage results by job id
   (`<prefix>by-job/<job>/<run>.json`), job history; JCIDS-era jobs still display.
 - Only the Router process publishes to domain topics; it stamps `_topic`.
+- `DAS_MAINTENANCE_MODE=on` (`.env`, applied by `build-run.sh up`): no model work. The model check reports
+  state `maintenance` (`settings.maintenance()`), so every gate on it refuses (demo, upload before Docling,
+  Advance); grading and model warm-up refuse; the dispatcher takes nothing from the queues (jobs and approved
+  stages wait). Start Demo / Start as DAS admin / Upload are greyed out. Any new model path checks it too
+  (`tests/test_maintenance.py`).
 - `DAS_INSTANCE` (config/instance.py): a second DAS (das-next) on the same Kafka/MinIO/queue
   gets its own topics, groups, queue and storage prefix. Unset = unchanged names.
 - Tests: `tests/test_process_model.py`, `test_hil_round_trip.py`, `test_document_screening.py`.

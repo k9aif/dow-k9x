@@ -53,6 +53,7 @@
          font-weight: 700; font-size: 15px; cursor: pointer; border: 1px solid transparent; text-decoration: none; }
   .btn-primary { background: var(--amber); color: #1a1205; }
   .btn-primary:hover { background: var(--amber-d); }
+  .btn:disabled, .btn:disabled:hover { opacity: .45; cursor: not-allowed; background: #6b7280; color: #e5e7eb; }
   .btn-ghost { color: var(--text); border-color: var(--border); background: transparent; }
   .btn-ghost:hover { border-color: var(--amber); color: var(--amber); }
   .logins { font: 12.5px var(--mono); color: var(--muted); margin-top: 14px; }
@@ -403,6 +404,16 @@
   }).catch(() => {});
   fetch('/llm').then(r => r.json()).then(d => {
     if (d.ollama_model) document.getElementById('model').textContent = d.ollama_model;
+    // DAS_MAINTENANCE_MODE=on: Start Demo and Start as DAS admin are greyed out with the reason
+    if (d.check && d.check.state === 'maintenance') {
+      ['startDemo', 'startAdmin'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) { b.disabled = true; b.title = 'Under maintenance mode'; }
+      });
+      const note = document.getElementById('startErr');
+      note.style.color = 'var(--amber)'; note.style.fontWeight = '600';
+      note.textContent = 'Under maintenance mode. ' + (d.check.message || '');
+    }
   }).catch(() => {});
   // Top menu: highlight the section being read
   // Top menu and left contents: highlight the section being read

@@ -165,6 +165,7 @@ case "$cmd" in
     else OLLAMA_MODEL="qwen3.8:27b"; MODEL_SRC="default (not set in .env)"; fi
     # Login + resume settings from .env (src/k9_dow/api/auth.py, gates/hil_gateway.py)
     DAS_RESUME_MODE="$(envval DAS_RESUME_MODE)"; DAS_RESUME_MODE="${DAS_RESUME_MODE:-manual}"
+    DAS_MAINTENANCE_MODE="$(envval DAS_MAINTENANCE_MODE)"; DAS_MAINTENANCE_MODE="${DAS_MAINTENANCE_MODE:-off}"
     DAS_ADMIN_USER="$(envval DAS_ADMIN_USER)"; DAS_ADMIN_USER="${DAS_ADMIN_USER:-admin}"
     DAS_ADMIN_PASSWORD="$(envval DAS_ADMIN_PASSWORD)"
     DAS_SESSION_SECRET="$(envval DAS_SESSION_SECRET)"
@@ -187,7 +188,7 @@ case "$cmd" in
     sed -e "s/<PODMAN_HOST_IP>/${PODMAN_HOST_IP}/g" -e "s|<OLLAMA_MODEL>|${OLLAMA_MODEL}|g" \
         -e "s|<POD_NAME>|${POD_NAME}|g" -e "s|<IMAGE>|${IMAGE}|g" -e "s|<HOST_PORT>|${HOST_PORT}|g" \
         -e "s|<DAS_INSTANCE>|${DAS_INSTANCE}|g" -e "s|<DAS_PUBLIC_URL>|${DAS_PUBLIC_URL}|g" \
-        -e "s|<DAS_RESUME_MODE>|${DAS_RESUME_MODE}|g" -e "s|<DAS_ADMIN_USER>|${DAS_ADMIN_USER}|g" \
+        -e "s|<DAS_RESUME_MODE>|${DAS_RESUME_MODE}|g" -e "s|<DAS_MAINTENANCE_MODE>|${DAS_MAINTENANCE_MODE}|g" -e "s|<DAS_ADMIN_USER>|${DAS_ADMIN_USER}|g" \
         -e "s|<DAS_ADMIN_PASSWORD>|${DAS_ADMIN_PASSWORD}|g" -e "s|<DAS_SESSION_SECRET>|${DAS_SESSION_SECRET}|g" -e "s|<GRADER_MODEL>|${GRADER_MODEL}|g" -e "s|<OLLAMA_NUM_CTX>|${OLLAMA_NUM_CTX}|g" -e "s|<OLLAMA_HOST>|${OLLAMA_HOST}|g" -e "s|<OLLAMA_DISPLAY_NAME>|${OLLAMA_DISPLAY_NAME}|g" \
         -e "s|<VECTORDB_PORT>|${VECTORDB_PORT}|g" -e "s|<VECTORDB_PASSWORD>|${VECTORDB_PASSWORD}|g" \
       "$DAS_DIR/ubuntu/das-pod.yaml" > "$RENDERED_YAML"
@@ -195,6 +196,7 @@ case "$cmd" in
     echo "Deploying pod: $POD_NAME (3 containers, port ${HOST_PORT}, data namespace '${DAS_INSTANCE:-none}', ${DAS_PUBLIC_URL}, host IP ${PODMAN_HOST_IP}, model ${OLLAMA_MODEL}, num_ctx ${OLLAMA_NUM_CTX}) ..."
     echo "Ollama: ${OLLAMA_HOST} (from ${OLLAMA_SRC})"
     echo "Model: ${OLLAMA_MODEL} (from ${MODEL_SRC})"
+    case "${DAS_MAINTENANCE_MODE,,}" in 1|on|true|yes) echo "MAINTENANCE MODE ON: no runs start; Start Demo and Upload are greyed out (DAS_MAINTENANCE_MODE in .env)";; esac
     # The old instance-named pod holds the same port and consumer groups: remove it first.
     if [[ -n "$LEGACY_POD" ]] && sudo podman pod exists "$LEGACY_POD" 2>/dev/null; then
       echo "Removing old pod $LEGACY_POD (replaced by $POD_NAME; data unchanged) ..."
